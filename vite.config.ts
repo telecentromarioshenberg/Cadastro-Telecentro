@@ -10,6 +10,15 @@ export default defineConfig(() => {
       'import.meta.env.PAGES_BUILD': JSON.stringify(process.env.GITHUB_PAGES === 'true'),
     },
     plugins: [
+      {
+        name: 'telecentro-static-entry',
+        transformIndexHtml: {
+          order: 'pre',
+          handler(html) {
+            return html.replace('src="./pages-entry.js"', 'src="./src/main.tsx"');
+          },
+        },
+      },
       react(),
       tailwindcss(),
     ],

@@ -16,7 +16,7 @@ Use Node.js 22 atualizado ou 24. Execute `npm ci` e `npm run dev`, depois abra h
 
 ## GitHub Pages
 
-O sistema abre diretamente em https://danielsolizds.github.io/Cadastro-Telecentro/. Use **Settings → Pages → Visit site** a partir do painel do repositório.
+O sistema abre diretamente em https://telecentromarioshenberg.github.io/Cadastro-Telecentro/. Use **Settings → Pages → Visit site** a partir do painel do repositório.
 
 No primeiro acesso, crie a conta de administrador com uma senha de pelo menos 6 caracteres. Os cadastros, fotos e backups permanecem criptografados no perfil do navegador. Use sempre o mesmo dispositivo e perfil. Janelas privativas e a limpeza dos dados do site podem remover a base. Os perfis organizam o acesso dentro do aplicativo, enquanto a segurança do dispositivo e do perfil do navegador continua sob responsabilidade de quem opera o sistema.
 
