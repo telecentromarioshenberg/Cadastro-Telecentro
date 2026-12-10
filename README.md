@@ -29,3 +29,6 @@ CPF, RG, fotos, bancos de dados e backups de uso real devem ficar fora do reposi
 
 ## Supabase (GitHub Pages)
 O modo padrão usa Supabase Auth e a tabela `telecentro_cloud` com RLS de administrador. O modo `?modo=local` preserva os cadastros antigos no IndexedDB do mesmo navegador. Faça backup JSON no modo local e importe pela barra da nuvem; não exclua o original antes de conferir. Usuários adicionais precisam de integração administrativa própria; não são autorizados pelo cadastro local. Fotos são mantidas como dados no JSON protegido. Alterações usam controle de revisão, e o banco mantém snapshots diários anteriores à alteração. Não há garantia de backup fora do Supabase. Nunca faça commit de registros ou chaves secretas.
+
+### Equipe na nuvem
+O administrador pode criar operadores e usuários de consulta no painel. O nome de usuário sem e-mail usa um endereço interno de autenticação (não recebe mensagens), e o administrador pode redefinir a senha. A conta principal `telecentro` é protegida. Senhas de novos usuários devem ter no mínimo 10 caracteres. O operador pode cadastrar e editar; consulta vê CPF mascarado; apenas administrador pode excluir registros e acessar backups. A exclusão de usuário revoga acesso sem apagar histórico. O gerenciamento de usuários utiliza a Edge Function `telecentro-users`, com chave administrativa exclusivamente no servidor.

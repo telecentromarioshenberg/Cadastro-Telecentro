@@ -14,7 +14,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { api, downloadProtectedFile } from '../api/client.ts';
+import { api, downloadProtectedFile, browserMode } from '../api/client.ts';
 import type {
   AuditLogEntry,
   AuthUser,
@@ -388,7 +388,7 @@ export function AdminPanel({
                   minLength={6}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder={browserMode ? "Mínimo 6 caracteres" : "Mínimo 10 caracteres"}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -945,7 +945,7 @@ export function AdminPanel({
                 minLength={6}
                 value={resetPasswordValue}
                 onChange={(e) => setResetPasswordValue(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
+                placeholder={browserMode ? "Mínimo 6 caracteres" : "Mínimo 10 caracteres"}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>

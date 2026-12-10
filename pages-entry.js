@@ -4,7 +4,7 @@ style.rel = 'stylesheet';
 style.href = new URL('./assets/index-kreUt7A_.css', import.meta.url).href;
 document.head.append(style);
 try {
-  await import(new URL('./assets/index-fNDnujFS.js?v=20261210-supabase', import.meta.url).href);
+  await import(new URL('./assets/index-fNDnujFS.js?v=20261210-equipe', import.meta.url).href);
 } catch (error) {
   console.error('Falha ao iniciar Cadastro Telecentro:', error);
   const status = document.getElementById('boot-status');

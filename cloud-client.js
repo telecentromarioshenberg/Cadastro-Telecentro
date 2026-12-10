@@ -3,6 +3,10 @@ const base = 'https://sjofvpbvidvletwmisal.supabase.co';
 const publicKey = 'sb_publishable_gdY_ursb73QwgkkQ_PQcvQ_1gHLz2mo';
 export const localOnly = new URLSearchParams(location.search).get('modo') === 'local';
 const sessions = new Map();
+const roles = ['admin','editor','viewer'];
+const staffEmail = alias => alias === 'telecentro' ? 'telecentro281@gmail.com' : alias.includes('@') ? alias : alias+'@telecentro.example.com';
+const rpc=(token,name,body={},signal)=>call('/rest/v1/rpc/'+name,token,'POST',body,signal);
+const staff=(token,action,payload,id)=>call('/functions/v1/telecentro-users',token,'POST',{action,payload,id});
 const fail = message => { throw new Error(message); };
 async function call(path, token, method='GET', body, signal) {
   const headers = {apikey:publicKey, Accept:'application/json'};
@@ -11,7 +15,7 @@ async function call(path, token, method='GET', body, signal) {
   if (method==='PATCH') headers.Prefer='return=representation';
   const res=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal,cache:'no-store'});
   const data=await res.json().catch(()=>null);
-  if (!res.ok) fail(res.status===401 ? 'Usuário ou senha inválidos, ou sessão expirada.' : res.status===403 ? 'Acesso não autorizado.' : res.status===429 ? 'Muitas tentativas. Tente novamente mais tarde.' : 'Não foi possível concluir a operação no Supabase ('+res.status+').');
+  if (!res.ok) fail(res.status===400 && typeof data?.error==='string' ? data.error : res.status===400 && typeof data?.message==='string' ? data.message : res.status===401 ? 'Usuário ou senha inválidos, ou sessão expirada.' : res.status===403 ? 'Acesso não autorizado.' : res.status===429 ? 'Muitas tentativas. Tente novamente mais tarde.' : 'Não foi possível concluir a operação no Supabase ('+res.status+').');
   return data;
 }
 function session(token) {
@@ -53,7 +57,7 @@ function showBar(token, importFile) {
   document.body.append(bar);
 }
 export function closeCloudSession(token) {
-  if(token&&sessions.has(token)){sessions.delete(token);showBar();}
+  if(token&&sessions.has(token)){sessions.delete(token);showBar();void call('/auth/v1/logout',token,'POST').catch(()=>{});}
 }
 export function createCloudClient({localApi,localClose,defaults,normalize,unique,audit,backup,automatic}) {
   const status={needsSetup:false,platformName:defaults.platformName,organizationName:defaults.organizationName};
@@ -82,24 +86,25 @@ export function createCloudClient({localApi,localClose,defaults,normalize,unique
       return 'Importados: '+added+' | Já existentes: '+duplicates+' | Conflitos preservados: '+conflicts+' | Inválidos: '+invalid+'. Mantenha o backup original.';
     });
   }
-  const unavailable=async()=>fail('Gerencie os usuários da nuvem em Supabase Authentication. Contas locais não concedem acesso ao banco online.');
+  const readStaff=async(token,signal)=>{session(token);const r=await rpc(token,'telecentro_read_registry',{},signal);if(!Array.isArray(r.people)||!roles.includes(r.role))fail('Acesso ao cadastro indisponível.');if(r.role!==session(token).user.role)fail('Seu perfil mudou. Entre novamente.');return {...r,settings:{...defaults,...r.settings}};};
   return {
     api:{
       async getAuthStatus(){return status;},
       async setupAdmin(){fail('O administrador da nuvem já foi configurado.');},
       async login({username,password}){
         const alias=username.trim().toLowerCase();
-        if(alias!=='telecentro'&&alias!=='telecentro281@gmail.com')fail('Use a conta administrativa autorizada.');
-        const data=await call('/auth/v1/token?grant_type=password',null,'POST',{email:'telecentro281@gmail.com',password});
+        if(!alias)fail('Informe seu usuário.');
+        const data=await call('/auth/v1/token?grant_type=password',null,'POST',{email:staffEmail(alias),password});
         const u=data?.user, token=data?.access_token;
-        if(!token||u?.app_metadata?.telecentro_role!=='admin'||u?.app_metadata?.telecentro_username!=='telecentro')fail('Conta sem permissão administrativa no Supabase.');
-        const user={id:u.id,name:'Telecentro',username:'telecentro',role:'admin',active:true,createdAt:u.created_at,lastLoginAt:u.last_sign_in_at??null};
+        if(!token||!roles.includes(u?.app_metadata?.telecentro_role)||!u?.app_metadata?.telecentro_username||u?.app_metadata?.telecentro_active===false)fail('Conta sem permissão no Supabase.');
+        const user={id:u.id,name:u.app_metadata.telecentro_name??(u.app_metadata.telecentro_username==='telecentro'?'Telecentro':u.app_metadata.telecentro_username),username:u.app_metadata.telecentro_username,role:u.app_metadata.telecentro_role,active:true,createdAt:u.created_at,lastLoginAt:u.last_sign_in_at??null};
         sessions.set(token,{user,expires:Date.now()+Math.max(0,(data.expires_in??3600)-15)*1000});
+        if(user.role!=='admin'){try{const r=await readStaff(token);showBar();return {token,user,settings:r.settings};}catch(e){sessions.delete(token);throw e;}}
         let row;
         try{row=await load(token,defaults);const count=row.state.backups.length;await automatic(row.state);audit(row.state,user,'LOGIN',user.username,'Acesso autenticado no Supabase.');await save(token,row.revision,row.state);row=await load(token,defaults);}catch(e){sessions.delete(token);throw e;}
         showBar(token,people=>importPeople(token,people));
         // Import only after both cloud and local administrator authenticate. Never delete the source.
-        if(!localOnly){
+        if(!localOnly&&user.username==='telecentro'){
           let old;
           try{old=await localApi.login({username:'telecentro',password});}catch{}
           if(old){
@@ -110,13 +115,13 @@ export function createCloudClient({localApi,localClose,defaults,normalize,unique
         }
         return {token,user,settings:row.state.settings};
       },
-      async getMe(token){const r=await load(token,defaults);return {user:session(token).user,settings:r.state.settings};},
-      async listPeople(token,q='',signal){const {state}=await load(token,defaults,signal);const term=q.trim().toLocaleLowerCase('pt-BR');return {people:state.people.filter(p=>!term||[p.name,p.rg,p.cpf,p.cpfDigits,p.phone,p.address,p.description].some(v=>String(v??'').toLocaleLowerCase('pt-BR').includes(term))),total:state.people.length};},
-      createPerson:(token,payload)=>mutate(token,(state,user)=>{const input=normalize(payload,state.settings);unique(state,input.cpfDigits);const now=new Date().toISOString();const person={...input,id:crypto.randomUUID(),createdAt:now,updatedAt:now,createdByName:user.name,updatedByName:user.name};state.people.unshift(person);audit(state,user,'CREATE_PERSON',person.name,'Cadastro criado na nuvem.');return {person};}),
-      updatePerson:(token,id,payload)=>mutate(token,(state,user)=>{const i=state.people.findIndex(p=>p.id===id);if(i<0)fail('Cadastro não encontrado.');const input=normalize(payload,state.settings);unique(state,input.cpfDigits,id);const person={...state.people[i],...input,updatedAt:new Date().toISOString(),updatedByName:user.name};state.people[i]=person;audit(state,user,'UPDATE_PERSON',person.name,'Cadastro atualizado na nuvem.');return {person};}),
+      async getMe(token){const r=await readStaff(token);return {user:session(token).user,settings:r.settings};},
+      async listPeople(token,q='',signal){const state=await readStaff(token,signal);const term=q.trim().toLocaleLowerCase('pt-BR');return {people:state.people.filter(p=>!term||[p.name,p.rg,p.cpf,p.cpfDigits,p.phone,p.address,p.description].some(v=>String(v??'').toLocaleLowerCase('pt-BR').includes(term))),total:state.people.length};},
+      createPerson:(token,payload)=>{session(token);return rpc(token,'telecentro_write_person',{person_id:null,payload});},
+      updatePerson:(token,id,payload)=>{session(token);return rpc(token,'telecentro_write_person',{person_id:id,payload});},
       deletePerson:(token,id)=>mutate(token,async(state,user)=>{const i=state.people.findIndex(p=>p.id===id);if(i<0)fail('Cadastro não encontrado.');await backup(state,user,'pre-restore');const [p]=state.people.splice(i,1);audit(state,user,'DELETE_PERSON',p.name,'Cadastro excluído após backup.');return {deletedId:id};}),
-      async getAdminOverview(token){const {state}=await load(token,defaults);return {users:[session(token).user],settings:state.settings,backups:state.backups.map(b=>b.record),auditLogs:state.auditLogs.slice(0,80)};},
-      createUser:unavailable,updateUser:unavailable,deleteUser:unavailable,
+      async getAdminOverview(token){const {state}=await load(token,defaults);const {users}=await staff(token,'list');return {users,settings:state.settings,backups:state.backups.map(b=>b.record),auditLogs:state.auditLogs.slice(0,80)};},
+      createUser:(token,payload)=>staff(token,'create',payload),updateUser:(token,id,payload)=>staff(token,'update',payload,id),deleteUser:(token,id)=>staff(token,'delete',{},id),
       updateSettings:(token,changes)=>mutate(token,(state,user)=>{const s=state.settings;for(const k of ['requirePhoto','validateCpfDigits','preventDuplicateCpf','maskCpfForViewer','autoBackupEnabled'])if(typeof changes[k]==='boolean')s[k]=changes[k];for(const k of ['platformName','organizationName'])if(typeof changes[k]==='string'&&changes[k].trim())s[k]=changes[k].trim().slice(0,80);if(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(changes.backupTime??''))s.backupTime=changes.backupTime;if(Number.isFinite(changes.backupRetentionDays))s.backupRetentionDays=Math.max(3,Math.min(90,Math.round(changes.backupRetentionDays)));audit(state,user,'UPDATE_SETTINGS',s.platformName,'Configurações atualizadas.');return {settings:s};}),
       createBackup:(token)=>mutate(token,async(state,user)=>({backup:await backup(state,user,'manual'),settings:state.settings})),
       restoreBackup:(token,id)=>mutate(token,async(state,user)=>{const b=state.backups.find(b=>b.record.id===id);if(!b)fail('Backup não encontrado.');const data=JSON.parse(b.content);if(!Array.isArray(data.people))fail('Backup inválido.');await backup(state,user,'pre-restore');state.people=data.people;state.settings={...defaults,...data.settings,lastBackupAt:state.settings.lastBackupAt,lastBackupStatus:state.settings.lastBackupStatus};audit(state,user,'RESTORE_BACKUP',b.record.filename,'Backup restaurado.');return {restoredCount:state.people.length,settings:state.settings,backups:state.backups.map(x=>x.record)};})
