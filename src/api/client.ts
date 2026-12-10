@@ -245,3 +245,8 @@ const remoteApi = {
 
 export type RegistryClient = typeof remoteApi;
 export const api: RegistryClient = browserMode ? browserApi : cloud ? cloud.api as unknown as RegistryClient : remoteApi;
+
+export async function restoreCloudSession(): Promise<{ token: string; user: AuthUser; settings: PlatformSettings } | null> {
+  if (!cloud || browserMode) return null;
+  return await cloud.restoreSession();
+}
