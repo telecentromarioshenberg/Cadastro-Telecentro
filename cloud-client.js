@@ -3,6 +3,43 @@ const base = 'https://sjofvpbvidvletwmisal.supabase.co';
 const publicKey = 'sb_publishable_gdY_ursb73QwgkkQ_PQcvQ_1gHLz2mo';
 export const localOnly = new URLSearchParams(location.search).get('modo') === 'local';
 const sessions = new Map();
+// Keep only Supabase-issued session tokens, never passwords or registry data.
+const sessionKey = 'Cadastro-Telecentro:cloud-session:v1';
+function storedSession(){try{return JSON.parse(sessionStorage.getItem(sessionKey)||'null');}catch{return null;}}
+function storeSession(s){try{sessionStorage.setItem(sessionKey,JSON.stringify({access:s.access,refresh:s.refresh,expires:s.expires}));}catch{}}
+function clearStoredSession(){try{sessionStorage.removeItem(sessionKey);}catch{}}
+function publicUser(u){
+ if(!roles.includes(u?.app_metadata?.telecentro_role)||!u?.app_metadata?.telecentro_username||u?.app_metadata?.telecentro_active===false)throw Object.assign(new Error('Conta sem permissão no Supabase.'),{status:403});
+ return {id:u.id,name:u.app_metadata.telecentro_name??(u.app_metadata.telecentro_username==='telecentro'?'Telecentro':u.app_metadata.telecentro_username),username:u.app_metadata.telecentro_username,role:u.app_metadata.telecentro_role,active:true,createdAt:u.created_at,lastLoginAt:u.last_sign_in_at??null};
+}
+function tokenData(data){
+ if(typeof data?.access_token!=='string'||typeof data?.refresh_token!=='string')throw new Error('Sessão inválida.');
+ return {access:data.access_token,refresh:data.refresh_token,expires:Date.now()+Math.max(0,(data.expires_in??3600)-60)*1000};
+}
+async function accessToken(handle){
+ const s=sessions.get(handle);
+ if(!s)return handle;
+ if(s.expires>Date.now())return s.access;
+ if(!s.pending){
+  s.pending=(async()=>{
+   try{
+    const data=await call('/auth/v1/token?grant_type=refresh_token',null,'POST',{refresh_token:s.refresh});
+    if(sessions.get(handle)!==s)throw new Error('Sessão encerrada.');
+    const user=publicUser(data.user);
+    if(user.id!==s.user.id||user.role!==s.user.role)throw Object.assign(new Error('Seu acesso mudou. Entre novamente.'),{status:403});
+    Object.assign(s,tokenData(data),{user});storeSession(s);return s.access;
+   }catch(e){if([400,401,403].includes(e.status)&&sessions.get(handle)===s){clearStoredSession();sessions.delete(handle);window.dispatchEvent(new Event('telecentro-session-ended'));}throw e;}
+   finally{s.pending=null;}
+  })();
+ }
+ return s.pending;
+}
+function startCloudSession(data,user){
+ const handle=crypto.randomUUID();
+ const s={...tokenData(data),user,pending:null};
+ sessions.set(handle,s);
+ return handle;
+}
 const roles = ['admin','editor','viewer'];
 const staffEmail = alias => alias === 'telecentro' ? 'telecentro281@gmail.com' : alias.includes('@') ? alias : alias+'@telecentro.example.com';
 const rpc=(token,name,body={},signal)=>call('/rest/v1/rpc/'+name,token,'POST',body,signal);
@@ -10,17 +47,17 @@ const staff=(token,action,payload,id)=>call('/functions/v1/telecentro-users',tok
 const fail = message => { throw new Error(message); };
 async function call(path, token, method='GET', body, signal) {
   const headers = {apikey:publicKey, Accept:'application/json'};
-  if (token) headers.Authorization = 'Bearer '+token;
+  if (token) headers.Authorization = 'Bearer '+await accessToken(token);
   if (body !== undefined) headers['Content-Type']='application/json';
   if (method==='PATCH') headers.Prefer='return=representation';
   const res=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal,cache:'no-store'});
   const data=await res.json().catch(()=>null);
-  if (!res.ok) fail(res.status===400 && typeof data?.error==='string' ? data.error : res.status===400 && typeof data?.message==='string' ? data.message : res.status===401 ? 'Usuário ou senha inválidos, ou sessão expirada.' : res.status===403 ? 'Acesso não autorizado.' : res.status===429 ? 'Muitas tentativas. Tente novamente mais tarde.' : 'Não foi possível concluir a operação no Supabase ('+res.status+').');
+  if (!res.ok) throw Object.assign(new Error(res.status===400 && typeof data?.error==='string' ? data.error : res.status===400 && typeof data?.message==='string' ? data.message : res.status===401 ? 'Usuário ou senha inválidos, ou sessão expirada.' : res.status===403 ? 'Acesso não autorizado.' : res.status===429 ? 'Muitas tentativas. Tente novamente mais tarde.' : 'Não foi possível concluir a operação no Supabase ('+res.status+').'),{status:res.status});
   return data;
 }
 function session(token) {
   const s=sessions.get(token);
-  if(!s||s.expires<=Date.now())fail('Sessão expirada. Entre novamente.');
+  if(!s)fail('Sessão expirada. Entre novamente.');
   return s;
 }
 async function load(token,defaults,signal) {
@@ -57,7 +94,7 @@ function showBar(token, importFile) {
   document.body.append(bar);
 }
 export function closeCloudSession(token) {
-  if(token&&sessions.has(token)){sessions.delete(token);showBar();void call('/auth/v1/logout',token,'POST').catch(()=>{});}
+  const s=token&&sessions.get(token);clearStoredSession();sessions.clear();showBar();if(s)void call('/auth/v1/logout?scope=local',s.access,'POST').catch(()=>{});
 }
 export function createCloudClient({localApi,localClose,defaults,normalize,unique,audit,backup,automatic}) {
   const status={needsSetup:false,platformName:defaults.platformName,organizationName:defaults.organizationName};
@@ -87,7 +124,36 @@ export function createCloudClient({localApi,localClose,defaults,normalize,unique
     });
   }
   const readStaff=async(token,signal)=>{session(token);const r=await rpc(token,'telecentro_read_registry',{},signal);if(!Array.isArray(r.people)||!roles.includes(r.role))fail('Acesso ao cadastro indisponível.');if(r.role!==session(token).user.role)fail('Seu perfil mudou. Entre novamente.');return {...r,settings:{...defaults,...r.settings}};};
+  let restoring=null;
+  async function restoreSession(){
+    if(localOnly)return null;
+    if(restoring)return restoring;
+    restoring=(async()=>{
+      const saved=storedSession();
+      if(!saved||typeof saved.refresh!=='string'||typeof saved.access!=='string')return null;
+      let handle;
+      try{
+        let credentials=saved;
+        if(!(saved.expires>Date.now())){
+          const data=await call('/auth/v1/token?grant_type=refresh_token',null,'POST',{refresh_token:saved.refresh});
+          credentials=tokenData(data);storeSession(credentials);
+        }
+        const user=publicUser(await call('/auth/v1/user',credentials.access));
+        handle=crypto.randomUUID();sessions.set(handle,{...credentials,user,pending:null});
+        const state=await readStaff(handle);
+        storeSession(sessions.get(handle));
+        showBar(user.role==='admin'?handle:null,user.role==='admin'?people=>importPeople(handle,people):null);
+        return {token:handle,user,settings:state.settings};
+      }catch(e){
+        if(handle)sessions.delete(handle);
+        if([400,401,403].includes(e.status)){clearStoredSession();return null;}
+        throw e;
+      }
+    })();
+    try{return await restoring;}finally{restoring=null;}
+  }
   return {
+    restoreSession,
     api:{
       async getAuthStatus(){return status;},
       async setupAdmin(){fail('O administrador da nuvem já foi configurado.');},
@@ -95,11 +161,8 @@ export function createCloudClient({localApi,localClose,defaults,normalize,unique
         const alias=username.trim().toLowerCase();
         if(!alias)fail('Informe seu usuário.');
         const data=await call('/auth/v1/token?grant_type=password',null,'POST',{email:staffEmail(alias),password});
-        const u=data?.user, token=data?.access_token;
-        if(!token||!roles.includes(u?.app_metadata?.telecentro_role)||!u?.app_metadata?.telecentro_username||u?.app_metadata?.telecentro_active===false)fail('Conta sem permissão no Supabase.');
-        const user={id:u.id,name:u.app_metadata.telecentro_name??(u.app_metadata.telecentro_username==='telecentro'?'Telecentro':u.app_metadata.telecentro_username),username:u.app_metadata.telecentro_username,role:u.app_metadata.telecentro_role,active:true,createdAt:u.created_at,lastLoginAt:u.last_sign_in_at??null};
-        sessions.set(token,{user,expires:Date.now()+Math.max(0,(data.expires_in??3600)-15)*1000});
-        if(user.role!=='admin'){try{const r=await readStaff(token);showBar();return {token,user,settings:r.settings};}catch(e){sessions.delete(token);throw e;}}
+        const user=publicUser(data?.user), token=startCloudSession(data,user);
+        if(user.role!=='admin'){try{const r=await readStaff(token);storeSession(sessions.get(token));showBar();return {token,user,settings:r.settings};}catch(e){sessions.delete(token);throw e;}}
         let row;
         try{row=await load(token,defaults);const count=row.state.backups.length;await automatic(row.state);audit(row.state,user,'LOGIN',user.username,'Acesso autenticado no Supabase.');await save(token,row.revision,row.state);row=await load(token,defaults);}catch(e){sessions.delete(token);throw e;}
         showBar(token,people=>importPeople(token,people));
@@ -113,6 +176,7 @@ export function createCloudClient({localApi,localClose,defaults,normalize,unique
             finally{localClose(old.token);}
           }
         }
+        storeSession(sessions.get(token));
         return {token,user,settings:row.state.settings};
       },
       async getMe(token){const r=await readStaff(token);return {user:session(token).user,settings:r.settings};},
