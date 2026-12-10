@@ -244,4 +244,4 @@ const remoteApi = {
 };
 
 export type RegistryClient = typeof remoteApi;
-export const api: RegistryClient = browserMode ? browserApi : cloud ? cloud.api as RegistryClient : remoteApi;
+export const api: RegistryClient = browserMode ? browserApi : cloud ? cloud.api as unknown as RegistryClient : remoteApi;
