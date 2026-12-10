@@ -1,3 +1,4 @@
+import { WhatsAppContact } from './PeopleRegistryView.tsx';
 import { useState } from 'react';
 import { Edit3, MapPin, Trash2, User, X } from 'lucide-react';
 import type { PersonRecord, UserRole } from '../types.ts';
@@ -109,7 +110,7 @@ export function PersonDetailDrawer({
 
           <div>
             <div className="text-xs font-medium text-slate-500">Telefone / WhatsApp</div>
-            <p className="mt-1 text-sm text-slate-800">{person.phone || 'Não informado'}</p>
+            <p className="mt-1 text-sm text-slate-800"><WhatsAppContact phone={person.phone} empty="Não informado" /></p>
           </div>
 
           <div>
