@@ -187,7 +187,7 @@ export default function App() {
   if (bootLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-sm text-slate-500">Iniciando plataforma...</div>
+        <div className="tc-loading" role="status"><span className="tc-loading-ring" aria-hidden="true" /><span>Iniciando plataforma...</span></div>
       </div>
     );
   }
@@ -349,6 +349,14 @@ export default function App() {
         </header>
 
         <main className="flex-1 p-4 sm:p-8 max-w-[1400px] w-full mx-auto space-y-6">
+          <section className="tc-welcome" aria-label={section === 'registry' ? 'Gestão de pessoas' : 'Administração'}>
+            <div>
+              <div className="tc-eyebrow">{settings.organizationName} / Área de trabalho</div>
+              <h1>{section === 'registry' ? 'Gestão de pessoas' : 'Painel administrativo'}</h1>
+              <p>{section === 'registry' ? 'Consulte, organize e acompanhe os cadastros em um só lugar.' : 'Gerencie a equipe, as configurações e a proteção dos registros.'}</p>
+            </div>
+            <span className="tc-welcome-icon" aria-hidden="true">{section === 'registry' ? <Users /> : <Shield />}</span>
+          </section>
           {globalError && (
             <div
               role="alert"

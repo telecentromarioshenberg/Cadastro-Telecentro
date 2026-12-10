@@ -1,7 +1,7 @@
 // Entrada estática para publicação direta da branch main.
 const style = document.createElement('link');
 style.rel = 'stylesheet';
-style.href = new URL('./assets/index-kreUt7A_.css', import.meta.url).href;
+style.href = new URL('./assets/index-kreUt7A_.css?v=motion-ui-1', import.meta.url).href;
 document.head.append(style);
 try {
   await import(new URL('./assets/index-fNDnujFS.js?v=20261210-equipe', import.meta.url).href);
