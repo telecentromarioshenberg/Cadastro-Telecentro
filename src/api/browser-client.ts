@@ -28,7 +28,7 @@ interface Session {
 
 const sessions = new Map<string, Session>();
 const requiredPasswordLength = 6;
-const defaultSettings = readState().settings;
+export const defaultSettings = readState().settings;
 const roles: UserRole[] = ['admin', 'editor', 'viewer'];
 
 function toPublicUser({ version, ...user }: LocalUser): AuthUser {
@@ -45,7 +45,7 @@ export function closeBrowserSession(token: string | null) {
   if (token) sessions.delete(token);
 }
 
-function audit(state: Vault, actor: AuthUser, action: AuditLogEntry['action'], target: string, details: string) {
+export function audit(state: Vault, actor: AuthUser, action: AuditLogEntry['action'], target: string, details: string) {
   state.auditLogs.unshift({
     id: crypto.randomUUID(), timestamp: new Date().toISOString(),
     actorName: actor.name, actorUsername: actor.username, actorRole: actor.role,
@@ -108,7 +108,7 @@ async function mutate<T>(
   return result;
 }
 
-function normalizePerson(input: PersonInput, settings: PlatformSettings): PersonInput & { cpfDigits: string } {
+export function normalizePerson(input: PersonInput, settings: PlatformSettings): PersonInput & { cpfDigits: string } {
   const name = input.name.trim();
   const rg = input.rg.trim();
   const phone = (input.phone ?? '').trim();
@@ -130,7 +130,7 @@ function normalizePerson(input: PersonInput, settings: PlatformSettings): Person
   return { name, rg, phone, address, description, cpfDigits, cpf: formatCpfMask(cpfDigits), photoDataUrl: photo || null };
 }
 
-function verifyUniqueCpf(state: Vault, cpfDigits: string, existingId?: string) {
+export function verifyUniqueCpf(state: Vault, cpfDigits: string, existingId?: string) {
   if (cpfDigits && state.settings.preventDuplicateCpf && state.people.some((person) => person.cpfDigits === cpfDigits && person.id !== existingId)) {
     throw new Error('Já existe um cadastro com esse CPF.');
   }
@@ -140,7 +140,7 @@ function listBackups(state: Vault) {
   return state.backups.map(({ record }) => record);
 }
 
-async function makeBackup(state: Vault, actor: AuthUser, type: BackupRecord['type']) {
+export async function makeBackup(state: Vault, actor: AuthUser, type: BackupRecord['type']) {
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
   const filename = 'backup-' + createdAt.slice(0, 19).replace(/:/g, '-') + '_' + type + '_' + id.slice(0, 8) + '.json';
@@ -159,7 +159,7 @@ async function makeBackup(state: Vault, actor: AuthUser, type: BackupRecord['typ
   return record;
 }
 
-async function automaticBackup(state: Vault) {
+export async function automaticBackup(state: Vault) {
   if (!state.settings.autoBackupEnabled) return;
   const now = new Date();
   const day = (date: Date) => date.toLocaleDateString('pt-BR');

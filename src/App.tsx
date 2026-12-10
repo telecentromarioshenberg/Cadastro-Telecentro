@@ -10,6 +10,7 @@ import {
 import logo from './assets/telecentro-logo.png';
 import { api } from './api/client.ts';
 import { closeBrowserSession } from './api/browser-client.ts';
+import { closeCloudSession } from '../cloud-client.js';
 import { AdminPanel } from './components/AdminPanel.tsx';
 import { AuthScreen } from './components/AuthScreen.tsx';
 import { PeopleRegistryView } from './components/PeopleRegistryView.tsx';
@@ -124,6 +125,7 @@ export default function App() {
 
   const handleLogout = () => {
     closeBrowserSession(token);
+    closeCloudSession(token);
     setToken(null);
     setCurrentUser(null);
     setPeople([]);

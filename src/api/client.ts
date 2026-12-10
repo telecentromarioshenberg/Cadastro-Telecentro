@@ -7,10 +7,13 @@ import type {
   PlatformSettings,
   UserRole,
 } from '../types.ts';
-import { browserApi, browserDownload } from './browser-client.ts';
+import { browserApi, browserDownload, closeBrowserSession, defaultSettings, normalizePerson, verifyUniqueCpf, audit, makeBackup, automaticBackup } from './browser-client.ts';
+import { createCloudClient, localOnly } from '../../cloud-client.js';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
-export const browserMode = Boolean(import.meta.env.PAGES_BUILD) && !apiBase;
+const pagesMode = Boolean(import.meta.env.PAGES_BUILD) && !apiBase;
+export const browserMode = pagesMode && localOnly;
+const cloud = pagesMode ? createCloudClient({localApi:browserApi,localClose:closeBrowserSession,defaults:defaultSettings,normalize:normalizePerson,unique:verifyUniqueCpf,audit,backup:makeBackup,automatic:automaticBackup}) : null;
 
 async function requestJson<T>(
   url: string,
@@ -59,7 +62,7 @@ async function downloadFromServer(url: string, fallbackFilename: string, token: 
 export async function downloadProtectedFile(url: string, fallbackFilename: string, token: string) {
   const { blob, filename } = browserMode
     ? await browserDownload(url, fallbackFilename, token)
-    : await downloadFromServer(url, fallbackFilename, token);
+    : cloud ? await cloud.download(url, fallbackFilename, token) : await downloadFromServer(url, fallbackFilename, token);
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
@@ -241,4 +244,4 @@ const remoteApi = {
 };
 
 export type RegistryClient = typeof remoteApi;
-export const api: RegistryClient = browserMode ? browserApi : remoteApi;
+export const api: RegistryClient = browserMode ? browserApi : cloud ? cloud.api as RegistryClient : remoteApi;

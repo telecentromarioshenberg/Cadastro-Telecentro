@@ -25,3 +25,7 @@ O backup automático é verificado quando alguém entra no aplicativo. Em **Pain
 O workflow **Publicar Cadastro Telecentro** compila a versão estática em atualizações da branch principal. Se o Pages estiver configurado para publicar a branch diretamente, o HTML usa também os arquivos gerados na raiz. Para atualizá-los depois de editar o código, execute `GITHUB_PAGES=true npm run build` e `node scripts/sync-branch-pages.mjs`, depois inclua as alterações em `assets/` e `pages-entry.js` no commit.
 
 CPF, RG, fotos, bancos de dados e backups de uso real devem ficar fora do repositório.
+
+
+## Supabase (GitHub Pages)
+O modo padrão usa Supabase Auth e a tabela `telecentro_cloud` com RLS de administrador. O modo `?modo=local` preserva os cadastros antigos no IndexedDB do mesmo navegador. Faça backup JSON no modo local e importe pela barra da nuvem; não exclua o original antes de conferir. Usuários adicionais precisam de integração administrativa própria; não são autorizados pelo cadastro local. Fotos são mantidas como dados no JSON protegido. Alterações usam controle de revisão, e o banco mantém snapshots diários anteriores à alteração. Não há garantia de backup fora do Supabase. Nunca faça commit de registros ou chaves secretas.
