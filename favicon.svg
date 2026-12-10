@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<title>Cadastro Telecentro</title>
+<rect x="2" y="5" width="60" height="43" rx="7" fill="#06245e"/>
+<rect x="7" y="10" width="50" height="33" rx="2.4" fill="#fff"/>
+<circle cx="22" cy="20.5" r="7" fill="#0b907b"/>
+<path d="M10 38c0-5.7 5.4-10.4 12-10.4S34 32.3 34 38v1.1H10z" fill="#0b907b"/>
+<path d="m36 29 5.5 6L53 21" fill="none" stroke="#f5b400" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M25 47h14v7h9a3 3 0 0 1 0 6H16a3 3 0 0 1 0-6h9z" fill="#06245e"/>
+</svg>

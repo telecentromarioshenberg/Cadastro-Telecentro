@@ -322,6 +322,7 @@ export default function App() {
               className="telecentro-logo lg:hidden w-[115px] sm:w-[145px] min-w-0"
               referrerPolicy="no-referrer"
             />
+            <img src={new URL('../favicon.svg', import.meta.url).href} alt="" aria-hidden="true" className="hidden lg:block w-9 h-9 shrink-0" />
             <div className="hidden sm:block text-sm text-slate-500 truncate">
               <span>{settings.organizationName}</span>
               <span className="mx-2 text-slate-300">/</span>
