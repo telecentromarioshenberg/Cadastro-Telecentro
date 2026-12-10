@@ -15,7 +15,7 @@ export default defineConfig(() => {
         transformIndexHtml: {
           order: 'pre',
           handler(html) {
-            return html.replace('src="./pages-entry.js"', 'src="./src/main.tsx"');
+            return html.replace(/src="\.\/pages-entry\.js(?:\?[^"]*)?"/, 'src="./src/main.tsx"');
           },
         },
       },

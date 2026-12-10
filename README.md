@@ -32,3 +32,6 @@ O modo padrão usa Supabase Auth e a tabela `telecentro_cloud` com RLS de admini
 
 ### Equipe na nuvem
 O administrador pode criar operadores e usuários de consulta no painel. O nome de usuário sem e-mail usa um endereço interno de autenticação (não recebe mensagens), e o administrador pode redefinir a senha. A conta principal `telecentro` é protegida. Senhas de novos usuários devem ter no mínimo 10 caracteres. O operador pode cadastrar e editar; consulta vê CPF mascarado; apenas administrador pode excluir registros e acessar backups. A exclusão de usuário revoga acesso sem apagar histórico. O gerenciamento de usuários utiliza a Edge Function `telecentro-users`, com chave administrativa exclusivamente no servidor.
+
+### Sessão no GitHub Pages
+A entrada estática e a compilação Vite restauram a sessão Supabase validada na mesma aba após F5. A senha não é armazenada. O botão Sair limpa a sessão do navegador e solicita revogação ao Supabase. A sessão pode ser invalidada pelo servidor por segurança.
