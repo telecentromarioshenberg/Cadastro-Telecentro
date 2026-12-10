@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Camera,
+  MessageCircle,
   Edit3,
   Eye,
   LayoutGrid,
@@ -11,7 +12,24 @@ import {
   X,
 } from 'lucide-react';
 import type { PersonRecord, PlatformSettings, UserRole } from '../types.ts';
-import { formatDateTimeBR, getInitials } from '../utils/formatters.ts';
+import { formatDateTimeBR, getInitials, whatsappUrl } from '../utils/formatters.ts';
+
+export function WhatsAppContact({ phone, empty = '—' }: { phone?: string; empty?: string }) {
+  const href = whatsappUrl(phone);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span>{phone?.trim() || empty}</span>
+      {href && (
+        <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+          onClick={(event) => event.stopPropagation()}
+          className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 whitespace-nowrap"
+          aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp">
+          <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" /> WhatsApp
+        </a>
+      )}
+    </span>
+  );
+}
 
 interface PeopleRegistryViewProps {
   people: PersonRecord[];
@@ -298,7 +316,7 @@ export function PeopleRegistryView({
                     <td className="py-3 px-4 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
                       {person.rg || '—'}
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-700 whitespace-nowrap">{person.phone || '—'}</td>
+                    <td className="py-3 px-4 text-xs text-slate-700 whitespace-nowrap"><WhatsAppContact phone={person.phone} /></td>
                     <td className="py-3 px-4 hidden lg:table-cell text-slate-600 max-w-[260px] truncate">
                       {person.address || '—'}
                     </td>
@@ -375,7 +393,7 @@ export function PeopleRegistryView({
                   <div className="mt-1 text-xs font-mono tabular-nums text-slate-600">
                     CPF {person.cpf || '—'} · RG {person.rg || '—'}
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">Telefone: {person.phone || '—'}</p>
+                  <p className="mt-1 text-xs text-slate-600">Telefone: <WhatsAppContact phone={person.phone} /></p>
                   <p className="mt-1.5 text-xs text-slate-500 line-clamp-2">{person.address || '—'}</p>
                 </div>
               </div>
