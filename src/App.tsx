@@ -349,6 +349,7 @@ export default function App() {
         </header>
 
         <main className="flex-1 p-4 sm:p-8 max-w-[1400px] w-full mx-auto space-y-6">
+          <div className="tc-parallax-banner" aria-hidden="true" />
           <section className="tc-welcome" aria-label={section === 'registry' ? 'Gestão de pessoas' : 'Administração'}>
             <div>
               <div className="tc-eyebrow">{settings.organizationName} / Área de trabalho</div>

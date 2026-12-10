@@ -1,0 +1,1 @@
+O arquivo de imagem do fundo deve ser enviado a esta pasta com o nome exato `telecentro-fundo.webp`. O Vite copia o arquivo para a raiz da publicação. O parallax é opcional e mantém o visual anterior quando a imagem não está presente.

@@ -166,3 +166,44 @@ main > .space-y-6 > .flex:has(h1) {padding:1.15rem;border-radius:16px;background
  #root *,#root *::before,#root *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
  #root button:active,#root a:active {scale:1}
 }
+
+
+/* Fundo Telecentro: parallax independente do conteúdo e com acessibilidade. */
+html.tc-has-banner body {position:relative;isolation:isolate;background:#eaf2fa}
+html.tc-has-banner body::before {
+  content:"";position:fixed;inset:-55px 0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(180deg,rgba(240,246,253,.78),rgba(240,246,253,.9)),var(--tc-banner-image);
+  background-position:center,center; background-size:cover; background-repeat:no-repeat;
+  transform:translate3d(0,var(--tc-background-offset,0px),0);
+}
+html.tc-has-banner #root > .min-h-screen:has(> aside) {
+  background:linear-gradient(180deg,rgba(240,246,253,.36),rgba(240,246,253,.72));
+}
+html.tc-has-banner #root > .min-h-screen:has(#auth-username) {
+  background:linear-gradient(120deg,rgba(4,19,44,.42),rgba(9,34,67,.24)),var(--tc-banner-image) center/cover no-repeat;
+}
+html.tc-has-banner #root > .min-h-screen:has(#auth-username)::before {display:none}
+html.tc-has-banner #root > .min-h-screen:has(#auth-username) > .max-w-5xl {box-shadow:0 32px 85px #00153570}
+.tc-parallax-banner {display:none}
+html.tc-has-banner .tc-parallax-banner {
+  display:block;position:relative;isolation:isolate;overflow:hidden;
+  aspect-ratio:3/1;min-height:108px;max-height:325px;
+  background:#062b5b;border-radius:20px;border:1px solid #1c5690;
+  box-shadow:0 15px 36px #12345825;animation:tc-fade .45s ease both;
+}
+.tc-parallax-banner::before {
+  content:"";position:absolute;inset:-9% -2%;pointer-events:none;
+  background:var(--tc-banner-image) center/cover no-repeat;
+  transform:translate3d(0,var(--tc-banner-offset,0px),0);
+}
+.tc-parallax-banner::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 78%,rgba(4,19,44,.22));
+}
+@media (max-width:639px) {
+  html.tc-has-banner .tc-parallax-banner {border-radius:14px;min-height:98px;aspect-ratio:3/1}
+  .tc-parallax-banner::before {inset:-7% 0;background-size:100% auto;background-color:#062b5b}
+}
+@media (prefers-reduced-motion:reduce) {
+  html.tc-has-banner body::before,.tc-parallax-banner::before {transform:none!important}
+}
