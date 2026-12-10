@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import logo from './assets/telecentro-logo.png';
-import { api } from './api/client.ts';
+import { api, restoreCloudSession } from './api/client.ts';
 import { closeBrowserSession } from './api/browser-client.ts';
 import { closeCloudSession } from '../cloud-client.js';
 import { AdminPanel } from './components/AdminPanel.tsx';
@@ -37,7 +37,7 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
 
-  // In-memory session state (never stored in localStorage/sessionStorage)
+  // React state is rebuilt from a validated cloud session on page reload.
   const [token, setToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
@@ -64,6 +64,13 @@ export default function App() {
     try {
       const status = await api.getAuthStatus();
       setAuthStatus(status);
+      const restored = await restoreCloudSession();
+      if (restored) {
+        setToken(restored.token);
+        setCurrentUser(restored.user);
+        setSettings(restored.settings);
+        setAuthStatus({ needsSetup: false, platformName: restored.settings.platformName, organizationName: restored.settings.organizationName });
+      }
     } catch (err) {
       setBootError(
         err instanceof Error ? err.message : 'Não foi possível conectar ao servidor.'
@@ -123,7 +130,7 @@ export default function App() {
     );
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     closeBrowserSession(token);
     closeCloudSession(token);
     setToken(null);
@@ -138,8 +145,14 @@ export default function App() {
     setEditingPerson(null);
     setFormOpen(false);
     setSection('registry');
+    setSettings(null);
     void loadAuthStatus();
-  };
+  }, [token, loadAuthStatus]);
+
+  useEffect(() => {
+    window.addEventListener('telecentro-session-ended', handleLogout);
+    return () => window.removeEventListener('telecentro-session-ended', handleLogout);
+  }, [handleLogout]);
 
   const handleSavePerson = async (payload: {
     name: string;
