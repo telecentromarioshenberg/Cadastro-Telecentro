@@ -102,3 +102,15 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   editor: 'Pode cadastrar novas pessoas, tirar fotos, buscar e editar registros.',
   viewer: 'Somente leitura: busca rápida e visualização dos cadastros.',
 };
+
+export function whatsappUrl(phone?: string): string | null {
+  const raw = (phone ?? '').trim();
+  if (!/^\+?[\d\s().-]+$/.test(raw)) return null;
+  let digits = raw.replace(/\D/g, '');
+  if (raw.startsWith('+') && !digits.startsWith('55')) return /^[1-9]\d{7,14}$/.test(digits) ? 'https://wa.me/' + digits : null;
+  if (digits.length === 10 || digits.length === 11) {
+    if (raw.startsWith('+')) return null;
+    digits = '55' + digits;
+  }
+  return /^55[1-9]\d(?:[2-5]\d{7}|9\d{8})$/.test(digits) ? 'https://wa.me/' + digits : null;
+}
